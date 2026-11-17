@@ -52,8 +52,12 @@
         "tailwindcss": "^4.0.0",
         "tailwindcss-animate": "^1.0.7",
         "typescript": "^5.7.2",
+<<<<<<< HEAD
         "vite": "^6.0",
         "ziggy-js": "^2.7.0"
+=======
+        "vite": "^6.0"
+>>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187
     },
     "optionalDependencies": {
         "@rollup/rollup-linux-x64-gnu": "4.9.5",

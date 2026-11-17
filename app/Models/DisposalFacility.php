@@ -22,6 +22,10 @@ class DisposalFacility extends Model
 
     public function disposalManifests(): HasMany
     {
+<<<<<<< HEAD
         return $this->hasMany(DisposalManifest::class);
+=======
+        return $this->hasMany(DisposalManifest::class, 'disposal_facility_id');
+>>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187
     }
 }

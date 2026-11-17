@@ -16,4 +16,8 @@ class Generator extends Model
     {
         return $this->hasMany(DisposalManifest::class);
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187

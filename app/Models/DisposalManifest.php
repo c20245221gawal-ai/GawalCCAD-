@@ -3,12 +3,21 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+<<<<<<< HEAD
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DisposalManifest extends Model
 {
     protected $fillable = [
         'manifest_number',
+=======
+
+class DisposalManifest extends Model
+{
+    protected $table = 'disposal_manifests';
+
+    protected $fillable = [
+>>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187
         'generator_id',
         'waste_category_id',
         'transporter_id',
@@ -20,6 +29,7 @@ class DisposalManifest extends Model
         'compliance_status',
     ];
 
+<<<<<<< HEAD
     protected function casts(): array
     {
         return [
@@ -48,4 +58,11 @@ class DisposalManifest extends Model
     {
         return $this->belongsTo(DisposalFacility::class);
     }
+=======
+    protected $casts = [
+        'weight_kg' => 'decimal:3',
+        'pickup_date' => 'date',
+        'processing_fee' => 'decimal:2',
+    ];
+>>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187
 }
