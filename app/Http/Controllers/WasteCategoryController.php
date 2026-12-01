@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
-<<<<<<< HEAD
 use App\Http\Requests\StoreWasteCategoryRequest;
 use App\Http\Requests\UpdateWasteCategoryRequest;
 use App\Models\WasteCategory;
 use App\Services\WasteManagementService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class WasteCategoryController extends Controller
 {
@@ -18,26 +20,37 @@ class WasteCategoryController extends Controller
         $this->service = $service;
     }
 
-    // Display all waste categories
-    public function index()
+    public function index(Request $request): Response
     {
-        $categories = WasteCategory::latest()
-            ->paginate(10);
+        $search = trim((string) $request->input('search', ''));
+
+        $categories = WasteCategory::query()
+            ->withCount('disposalManifests')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('code', 'like', "%{$search}%")
+                        ->orWhere('name', 'like', "%{$search}%")
+                        ->orWhere('hazard_class', 'like', "%{$search}%");
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
 
         return Inertia::render('WasteCategories/Index', [
             'categories' => $categories,
+            'filters' => ['search' => $search],
         ]);
     }
 
-    // Show create page
-    public function create()
+    public function create(): Response
     {
         return Inertia::render('WasteCategories/Create');
     }
 
-    // Store new waste category
-    public function store(StoreWasteCategoryRequest $request)
-    {
+    public function store(
+        StoreWasteCategoryRequest $request
+    ): RedirectResponse {
         $this->service->createWasteCategory(
             $request->validated()
         );
@@ -47,13 +60,32 @@ class WasteCategoryController extends Controller
             ->with('success', 'Waste category created successfully.');
     }
 
-    // Update existing waste category
+    public function show(WasteCategory $wasteCategory): Response
+    {
+        $wasteCategory->load([
+            'disposalManifests.generator',
+            'disposalManifests.transporter',
+            'disposalManifests.disposalFacility',
+        ]);
+
+        return Inertia::render('WasteCategories/Show', [
+            'category' => $wasteCategory,
+        ]);
+    }
+
+    public function edit(WasteCategory $wasteCategory): Response
+    {
+        return Inertia::render('WasteCategories/Edit', [
+            'category' => $wasteCategory,
+        ]);
+    }
+
     public function update(
         UpdateWasteCategoryRequest $request,
-        $id
-    ) {
+        WasteCategory $wasteCategory
+    ): RedirectResponse {
         $this->service->updateWasteCategory(
-            $id,
+            $wasteCategory->id,
             $request->validated()
         );
 
@@ -61,64 +93,20 @@ class WasteCategoryController extends Controller
             ->route('waste-categories.index')
             ->with('success', 'Waste category updated successfully.');
     }
-}
-=======
-use App\Models\WasteCategory;
-use App\Http\Requests\StoreWasteCategoryRequest;
-use App\Http\Requests\UpdateWasteCategoryRequest;
 
-class WasteCategoryController extends Controller
-{
-    public function index()
-    {
-        $categories = WasteCategory::latest()->paginate(10);
-
-        return view('waste-categories.index', compact('categories'));
-    }
-
-    public function create()
-    {
-        return view('waste-categories.create');
-    }
-
-    public function store(StoreWasteCategoryRequest $request)
-    {
-        WasteCategory::create($request->validated());
-
-        return redirect()
-            ->route('waste-categories.index')
-            ->with('success', 'Waste Category created successfully!');
-    }
-
-    public function show(WasteCategory $wasteCategory)
-    {
-        return view('waste-categories.show', compact('wasteCategory'));
-    }
-
-    public function edit(WasteCategory $wasteCategory)
-    {
-        return view('waste-categories.edit', compact('wasteCategory'));
-    }
-
-    public function update(
-        UpdateWasteCategoryRequest $request,
+    public function destroy(
         WasteCategory $wasteCategory
-    )
-    {
-        $wasteCategory->update($request->validated());
+    ): RedirectResponse {
+        if ($wasteCategory->disposalManifests()->exists()) {
+            return back()->withErrors([
+                'category' => 'Cannot delete a category with existing disposal manifests.',
+            ]);
+        }
 
-        return redirect()
-            ->route('waste-categories.index')
-            ->with('success', 'Waste Category updated successfully!');
-    }
-
-    public function destroy(WasteCategory $wasteCategory)
-    {
         $wasteCategory->delete();
 
         return redirect()
             ->route('waste-categories.index')
-            ->with('success', 'Waste Category deleted successfully!');
+            ->with('success', 'Waste category deleted successfully.');
     }
 }
->>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187

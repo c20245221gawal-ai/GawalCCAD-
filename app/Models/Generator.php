@@ -14,10 +14,9 @@ class Generator extends Model
 
     public function disposalManifests(): HasMany
     {
-        return $this->hasMany(DisposalManifest::class);
+        return $this->hasMany(
+            DisposalManifest::class,
+            'generator_id'
+        );
     }
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187

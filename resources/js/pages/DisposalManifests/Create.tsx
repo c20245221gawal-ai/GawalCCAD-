@@ -6,7 +6,6 @@ import type { FormEvent } from 'react';
 type Option = { id: number; label: string };
 
 type ManifestForm = {
-    manifest_number: string;
     generator_id: string;
     waste_category_id: string;
     transporter_id: string;
@@ -19,19 +18,18 @@ type ManifestForm = {
 
 type CreateProps = {
     generators: { id: number; company_name: string }[];
-    categories: { id: number; category_name: string }[];
-    transporters: { id: number; transporter_name: string }[];
+    categories: { id: number; code: string; name: string; fee_per_kg: string }[];
+    transporters: { id: number; name: string; hazard_class: string }[];
     facilities: { id: number; name: string }[];
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Disposal manifests', href: '/disposal-manifests' },
-    { title: 'Create', href: '/disposal-manifests/create' },
+    { title: 'Disposal manifests', href: route('disposal-manifests.index') },
+    { title: 'Create', href: route('disposal-manifests.create') },
 ];
 
 export default function Create({ generators, categories, transporters, facilities }: CreateProps) {
     const { data, setData, post, processing, errors } = useForm<ManifestForm>({
-        manifest_number: '',
         generator_id: '',
         waste_category_id: '',
         transporter_id: '',
@@ -39,7 +37,7 @@ export default function Create({ generators, categories, transporters, facilitie
         container_type: '',
         weight_kg: '',
         pickup_date: '',
-        compliance_status: 'Pending',
+        compliance_status: 'pending',
     });
 
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -73,15 +71,15 @@ export default function Create({ generators, categories, transporters, facilitie
         );
     }
 
-    function textField(name: 'manifest_number' | 'container_type' | 'weight_kg' | 'pickup_date', label: string, type = 'text') {
+    function textField(name: 'container_type' | 'weight_kg' | 'pickup_date', label: string, type = 'text') {
         return (
             <label className="grid gap-1">
                 <span>{label}</span>
                 <input
                     required
                     type={type}
-                    min={type === 'number' ? '0.01' : undefined}
-                    step={type === 'number' ? '0.01' : undefined}
+                    min={type === 'number' ? '0.001' : undefined}
+                    step={type === 'number' ? '0.001' : undefined}
                     value={data[name]}
                     onChange={(event) => setData(name, event.target.value)}
                     className="rounded-md border bg-background px-3 py-2"
@@ -97,7 +95,6 @@ export default function Create({ generators, categories, transporters, facilitie
             <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
                 <h1 className="text-2xl font-semibold">Create disposal manifest</h1>
                 <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-                    {textField('manifest_number', 'Manifest number')}
                     {selectField(
                         'generator_id',
                         'Generator',
@@ -106,12 +103,18 @@ export default function Create({ generators, categories, transporters, facilitie
                     {selectField(
                         'waste_category_id',
                         'Waste category',
-                        categories.map((item) => ({ id: item.id, label: item.category_name })),
+                        categories.map((item) => ({
+                            id: item.id,
+                            label: `${item.code} - ${item.name}`,
+                        })),
                     )}
                     {selectField(
                         'transporter_id',
                         'Transporter',
-                        transporters.map((item) => ({ id: item.id, label: item.transporter_name })),
+                        transporters.map((item) => ({
+                            id: item.id,
+                            label: `${item.name} (${item.hazard_class})`,
+                        })),
                     )}
                     {selectField(
                         'disposal_facility_id',
@@ -129,18 +132,24 @@ export default function Create({ generators, categories, transporters, facilitie
                             onChange={(event) => setData('compliance_status', event.target.value)}
                             className="rounded-md border bg-background px-3 py-2"
                         >
-                            <option>Pending</option>
-                            <option>Compliant</option>
-                            <option>Non-Compliant</option>
+                            <option value="pending">Pending</option>
+                            <option value="compliant">Compliant</option>
+                            <option value="non-compliant">Non-compliant</option>
                         </select>
+                        {errors.compliance_status && (
+                            <span className="text-sm text-destructive">{errors.compliance_status}</span>
+                        )}
                     </label>
+                    <p className="text-sm text-muted-foreground sm:col-span-2">
+                        Processing fee is calculated automatically from the category rate and weight.
+                    </p>
                     <div className="flex gap-3 sm:col-span-2">
                         <button
                             type="submit"
                             disabled={processing}
                             className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
                         >
-                            Save manifest
+                            {processing ? 'Saving...' : 'Save manifest'}
                         </button>
                         <Link href={route('disposal-manifests.index')} className="rounded-md border px-4 py-2">
                             Cancel

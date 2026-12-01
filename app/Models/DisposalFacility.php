@@ -10,6 +10,10 @@ class DisposalFacility extends Model
     protected $fillable = [
         'name',
         'permit_number',
+        'address',
+        'contact_person',
+        'contact_number',
+        'permit_expiration_date',
         'is_active',
     ];
 
@@ -17,15 +21,15 @@ class DisposalFacility extends Model
     {
         return [
             'is_active' => 'boolean',
+            'permit_expiration_date' => 'date',
         ];
     }
 
     public function disposalManifests(): HasMany
     {
-<<<<<<< HEAD
-        return $this->hasMany(DisposalManifest::class);
-=======
-        return $this->hasMany(DisposalManifest::class, 'disposal_facility_id');
->>>>>>> 0ccf94dc603adad7d541ca022f1453d4ab12b187
+        return $this->hasMany(
+            DisposalManifest::class,
+            'disposal_facility_id'
+        );
     }
 }

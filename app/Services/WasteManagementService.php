@@ -3,15 +3,58 @@
 namespace App\Services;
 
 use App\Models\DisposalManifest;
+use App\Models\DisposalFacility;
 use App\Models\WasteCategory;
 use App\Models\Transporter;
 use Illuminate\Validation\ValidationException;
 
 class WasteManagementService
 {
+    public function createDisposalFacility(array $data): DisposalFacility
+    {
+        return DisposalFacility::create(
+            $this->normalizeFacilityData($data)
+        );
+    }
+
+    public function updateDisposalFacility(
+        DisposalFacility $facility,
+        array $data
+    ): DisposalFacility {
+        $facility->update($this->normalizeFacilityData($data));
+
+        return $facility;
+    }
+
+    public function deleteDisposalFacility(DisposalFacility $facility): void
+    {
+        if ($facility->disposalManifests()->exists()) {
+            throw ValidationException::withMessages([
+                'facility' => 'Cannot delete a facility with existing manifests.',
+            ]);
+        }
+
+        $facility->delete();
+    }
+
+    private function normalizeFacilityData(array $data): array
+    {
+        $data['name'] = trim($data['name']);
+        $data['permit_number'] = strtoupper(trim($data['permit_number']));
+
+        foreach (['address', 'contact_person', 'contact_number'] as $field) {
+            if (isset($data[$field])) {
+                $data[$field] = trim($data[$field]);
+            }
+        }
+
+        return $data;
+    }
+
     public function createWasteCategory(array $data): WasteCategory
     {
-        $data['waste_code'] = strtoupper(trim($data['waste_code']));
+        $data['code'] = strtoupper(trim($data['code']));
+        $data['name'] = trim($data['name']);
         
         return WasteCategory::create($data);
     }
@@ -20,8 +63,12 @@ class WasteManagementService
     {
         $category = WasteCategory::findOrFail($id);
 
-        if (isset($data['waste_code'])) {
-            $data['waste_code'] = strtoupper(trim($data['waste_code']));
+        if (isset($data['code'])) {
+            $data['code'] = strtoupper(trim($data['code']));
+        }
+
+        if (isset($data['name'])) {
+            $data['name'] = trim($data['name']);
         }
 
         $category->update($data);
@@ -89,7 +136,7 @@ class WasteManagementService
         }
 
         $authorizedClass = strtoupper(
-            trim($transporter->authorized_hazard_class ?? '')
+            trim($transporter->hazard_class ?? '')
         );
 
         $requiredClass = strtoupper(
@@ -114,7 +161,7 @@ class WasteManagementService
         $category = WasteCategory::findOrFail($wasteCategoryId);
 
         return round(
-            (float) $category->processing_fee_per_kg * (float) $weightKg,
+            (float) $category->fee_per_kg * (float) $weightKg,
             2
         );
     }

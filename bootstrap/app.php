@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
@@ -12,12 +13,19 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) {
+    ->withMiddleware(function (Middleware $middleware): void {
+
+        // Trust proxy servers
+        $middleware->trustProxies(at: '*');
+
+        // Web middleware configuration for Inertia.js
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
     })
-    ->withExceptions(function (Exceptions $exceptions) {
+    ->withExceptions(function (Exceptions $exceptions): void {
         //
-    })->create();
+    })
+    ->create();

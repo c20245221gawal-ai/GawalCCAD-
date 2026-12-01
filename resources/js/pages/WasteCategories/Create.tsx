@@ -4,23 +4,25 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 type CategoryForm = {
-    waste_code: string;
-    category_name: string;
+    code: string;
+    name: string;
     hazard_class: string;
-    processing_fee_per_kg: string;
+    fee_per_kg: string;
+    is_active: boolean;
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Waste categories', href: '/waste-categories' },
-    { title: 'Create', href: '/waste-categories/create' },
+    { title: 'Waste categories', href: route('waste-categories.index') },
+    { title: 'Create', href: route('waste-categories.create') },
 ];
 
 export default function Create() {
     const { data, setData, post, processing, errors } = useForm<CategoryForm>({
-        waste_code: '',
-        category_name: '',
+        code: '',
+        name: '',
         hazard_class: '',
-        processing_fee_per_kg: '',
+        fee_per_kg: '',
+        is_active: true,
     });
 
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,10 +38,10 @@ export default function Create() {
                 <form onSubmit={submit} className="grid gap-4">
                     {(
                         [
-                            ['waste_code', 'Waste code', 'text'],
-                            ['category_name', 'Category name', 'text'],
+                            ['code', 'Category code', 'text'],
+                            ['name', 'Category name', 'text'],
                             ['hazard_class', 'Hazard class', 'text'],
-                            ['processing_fee_per_kg', 'Processing fee per kg', 'number'],
+                            ['fee_per_kg', 'Processing fee per kg', 'number'],
                         ] as const
                     ).map(([name, label, type]) => (
                         <label key={name} className="grid gap-1">
@@ -58,13 +60,25 @@ export default function Create() {
                             )}
                         </label>
                     ))}
+                    <label className="flex items-center gap-2">
+                        <input
+                            type="checkbox"
+                            checked={data.is_active}
+                            onChange={(event) => setData('is_active', event.target.checked)}
+                            className="size-4 rounded border"
+                        />
+                        <span>Category is active</span>
+                    </label>
+                    {errors.is_active && (
+                        <span className="text-sm text-destructive">{errors.is_active}</span>
+                    )}
                     <div className="flex gap-3">
                         <button
                             type="submit"
                             disabled={processing}
                             className="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
                         >
-                            Save category
+                            {processing ? 'Saving...' : 'Save category'}
                         </button>
                         <Link href={route('waste-categories.index')} className="rounded-md border px-4 py-2">
                             Cancel
