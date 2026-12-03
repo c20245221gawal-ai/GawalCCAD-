@@ -22,24 +22,59 @@ class WasteCategoryController extends Controller
 
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->input('search', ''));
+        $searchInput = $request->input('search', '');
+        $search = is_string($searchInput) ? trim($searchInput) : '';
+        $hazardInput = $request->input('hazard_class', '');
+        $hazardClass = is_string($hazardInput) ? trim($hazardInput) : '';
+        $statusInput = $request->input('status', '');
+        $status = is_string($statusInput)
+            && in_array($statusInput, ['active', 'inactive'], true)
+                ? $statusInput
+                : '';
+        $sortInput = $request->input('sort', 'name');
+        $sort = is_string($sortInput)
+            && in_array($sortInput, ['code', 'name', 'hazard_class', 'fee_per_kg', 'is_active'], true)
+                ? $sortInput
+                : 'name';
+        $directionInput = $request->input('direction', 'asc');
+        $direction = is_string($directionInput) && $directionInput === 'desc'
+            ? 'desc'
+            : 'asc';
 
         $categories = WasteCategory::query()
             ->withCount('disposalManifests')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
                     $query->where('code', 'like', "%{$search}%")
-                        ->orWhere('name', 'like', "%{$search}%")
-                        ->orWhere('hazard_class', 'like', "%{$search}%");
+                        ->orWhere('name', 'like', "%{$search}%");
                 });
             })
-            ->latest()
+            ->when(
+                $hazardClass !== '',
+                fn ($query) => $query->where('hazard_class', $hazardClass)
+            )
+            ->when(
+                $status !== '',
+                fn ($query) => $query->where('is_active', $status === 'active')
+            )
+            ->orderBy($sort, $direction)
             ->paginate(10)
             ->withQueryString();
 
         return Inertia::render('WasteCategories/Index', [
             'categories' => $categories,
-            'filters' => ['search' => $search],
+            'hazardClasses' => WasteCategory::query()
+                ->whereNotNull('hazard_class')
+                ->distinct()
+                ->orderBy('hazard_class')
+                ->pluck('hazard_class'),
+            'filters' => [
+                'search' => $search,
+                'hazard_class' => $hazardClass,
+                'status' => $status,
+                'sort' => $sort,
+                'direction' => $direction,
+            ],
         ]);
     }
 
@@ -62,11 +97,13 @@ class WasteCategoryController extends Controller
 
     public function show(WasteCategory $wasteCategory): Response
     {
-        $wasteCategory->load([
-            'disposalManifests.generator',
-            'disposalManifests.transporter',
-            'disposalManifests.disposalFacility',
-        ]);
+        $wasteCategory
+            ->loadCount('disposalManifests')
+            ->load([
+                'disposalManifests.generator',
+                'disposalManifests.transporter',
+                'disposalManifests.disposalFacility',
+            ]);
 
         return Inertia::render('WasteCategories/Show', [
             'category' => $wasteCategory,
@@ -97,13 +134,7 @@ class WasteCategoryController extends Controller
     public function destroy(
         WasteCategory $wasteCategory
     ): RedirectResponse {
-        if ($wasteCategory->disposalManifests()->exists()) {
-            return back()->withErrors([
-                'category' => 'Cannot delete a category with existing disposal manifests.',
-            ]);
-        }
-
-        $wasteCategory->delete();
+        $this->service->deleteWasteCategory($wasteCategory);
 
         return redirect()
             ->route('waste-categories.index')

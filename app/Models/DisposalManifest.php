@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class DisposalManifest extends Model
 {
     protected $fillable = [
+        'manifest_number',
         'generator_id',
         'waste_category_id',
         'transporter_id',
@@ -16,7 +17,9 @@ class DisposalManifest extends Model
         'weight_kg',
         'pickup_date',
         'processing_fee',
+        'processing_fee_per_kg',
         'compliance_status',
+        'remarks',
     ];
 
     protected function casts(): array
@@ -24,6 +27,7 @@ class DisposalManifest extends Model
         return [
             'weight_kg' => 'decimal:3',
             'processing_fee' => 'decimal:2',
+            'processing_fee_per_kg' => 'decimal:2',
             'pickup_date' => 'date',
         ];
     }

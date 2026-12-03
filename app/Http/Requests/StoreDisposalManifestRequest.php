@@ -6,6 +6,21 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDisposalManifestRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $status = $this->input('compliance_status');
+        $remarks = $this->input('remarks');
+
+        $this->merge([
+            'compliance_status' => is_string($status)
+                ? strtolower(trim($status))
+                : $status,
+            'remarks' => is_string($remarks) && trim($remarks) !== ''
+                ? trim($remarks)
+                : null,
+        ]);
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -53,6 +68,7 @@ class StoreDisposalManifestRequest extends FormRequest
                 'required',
                 'in:pending,compliant,non-compliant',
             ],
+            'remarks' => ['nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -68,6 +84,7 @@ class StoreDisposalManifestRequest extends FormRequest
             'weight_kg.gt' => 'Weight must be greater than zero.',
             'pickup_date.required' => 'Pickup date is required.',
             'compliance_status.in' => 'Invalid compliance status.',
+            'remarks.max' => 'Remarks cannot exceed 2000 characters.',
         ];
     }
 }

@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreDisposalFacilityRequest;
+use App\Http\Requests\UpdateDisposalFacilityRequest;
 use App\Models\DisposalFacility;
 use App\Services\WasteManagementService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Http\RedirectResponse;
 
 class DisposalFacilityController extends Controller
 {
     public function __construct(
         private readonly WasteManagementService $service
-    ) {
-    }
+    ) {}
 
     /**
      * Display all disposal facilities.
@@ -30,6 +30,11 @@ class DisposalFacilityController extends Controller
         $status = is_string($statusInput)
             && in_array($statusInput, ['active', 'inactive'], true)
                 ? $statusInput
+                : '';
+        $permitStatusInput = $request->input('permit_status', '');
+        $permitStatus = is_string($permitStatusInput)
+            && $permitStatusInput === 'expired'
+                ? $permitStatusInput
                 : '';
 
         $facilities = DisposalFacility::query()
@@ -46,6 +51,12 @@ class DisposalFacilityController extends Controller
                 $status !== '',
                 fn ($query) => $query->where('is_active', $status === 'active')
             )
+            ->when(
+                $permitStatus === 'expired',
+                fn ($query) => $query
+                    ->whereNotNull('permit_expiration_date')
+                    ->whereDate('permit_expiration_date', '<', today())
+            )
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -55,6 +66,7 @@ class DisposalFacilityController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'permit_status' => $permitStatus,
             ],
         ]);
     }
@@ -70,28 +82,9 @@ class DisposalFacilityController extends Controller
     /**
      * Store a newly created facility.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreDisposalFacilityRequest $request): RedirectResponse
     {
-        $this->normalizeFacilityInput($request);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'permit_number' => [
-                'required',
-                'string',
-                'max:100',
-                'unique:disposal_facilities,permit_number',
-            ],
-            'address' => ['nullable', 'string', 'max:1000'],
-            'contact_person' => ['nullable', 'string', 'max:255'],
-            'contact_number' => ['nullable', 'string', 'max:13', 'regex:/^(?:09\d{9}|\+639\d{9})$/'],
-            'permit_expiration_date' => ['nullable', 'date_format:Y-m-d'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        if (array_key_exists('is_active', $validated)) {
-            $validated['is_active'] = $request->boolean('is_active');
-        }
+        $validated = $request->validated();
 
         $this->service->createDisposalFacility($validated);
 
@@ -114,11 +107,6 @@ class DisposalFacilityController extends Controller
                     ->latest()
                     ->limit(5),
             ]);
-        $disposalFacility->setAttribute(
-            'permit_is_expired',
-            $disposalFacility->permit_expiration_date !== null
-                && $disposalFacility->permit_expiration_date->lt(today())
-        );
 
         return Inertia::render('DisposalFacilities/Show', [
             'facility' => $disposalFacility,
@@ -140,30 +128,10 @@ class DisposalFacilityController extends Controller
      * Update an existing facility.
      */
     public function update(
-        Request $request,
+        UpdateDisposalFacilityRequest $request,
         DisposalFacility $disposalFacility
     ): RedirectResponse {
-        $this->normalizeFacilityInput($request);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'permit_number' => [
-                'required',
-                'string',
-                'max:100',
-                Rule::unique('disposal_facilities', 'permit_number')
-                    ->ignore($disposalFacility->id),
-            ],
-            'address' => ['nullable', 'string', 'max:1000'],
-            'contact_person' => ['nullable', 'string', 'max:255'],
-            'contact_number' => ['nullable', 'string', 'max:13', 'regex:/^(?:09\d{9}|\+639\d{9})$/'],
-            'permit_expiration_date' => ['nullable', 'date_format:Y-m-d'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
-        if (array_key_exists('is_active', $validated)) {
-            $validated['is_active'] = $request->boolean('is_active');
-        }
+        $validated = $request->validated();
 
         $this->service->updateDisposalFacility($disposalFacility, $validated);
 
@@ -183,26 +151,5 @@ class DisposalFacilityController extends Controller
         return redirect()
             ->route('disposal-facilities.index')
             ->with('success', 'Disposal facility deleted successfully.');
-    }
-
-    private function normalizeFacilityInput(Request $request): void
-    {
-        $name = $request->input('name');
-        $permitNumber = $request->input('permit_number');
-
-        $request->merge([
-            'name' => is_string($name) ? trim($name) : $name,
-            'permit_number' => is_string($permitNumber)
-                ? strtoupper(trim($permitNumber))
-                : $permitNumber,
-        ]);
-
-        foreach (['address', 'contact_person', 'contact_number'] as $field) {
-            $value = $request->input($field);
-            if (is_string($value)) {
-                $trimmed = trim($value);
-                $request->merge([$field => $trimmed !== '' ? $trimmed : null]);
-            }
-        }
     }
 }

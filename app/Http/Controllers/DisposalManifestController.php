@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreDisposalManifestRequest;
 use App\Http\Requests\UpdateDisposalManifestRequest;
+use App\Models\DisposalFacility;
 use App\Models\DisposalManifest;
 use App\Models\Generator;
-use App\Models\WasteCategory;
 use App\Models\Transporter;
-use App\Models\DisposalFacility;
+use App\Models\WasteCategory;
 use App\Services\WasteManagementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,8 +29,20 @@ class DisposalManifestController extends Controller
      */
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->input('search', ''));
-        $status = (string) $request->input('status', '');
+        $searchInput = $request->input('search', '');
+        $search = is_string($searchInput) ? trim($searchInput) : '';
+        $statusInput = $request->input('status', '');
+        $status = is_string($statusInput)
+            && in_array($statusInput, ['pending', 'compliant', 'non-compliant'], true)
+                ? $statusInput
+                : '';
+        $transporterId = $this->positiveInteger($request->input('transporter_id'));
+        $facilityId = $this->positiveInteger($request->input('disposal_facility_id'));
+        $pickupDateInput = $request->input('pickup_date', '');
+        $pickupDate = is_string($pickupDateInput)
+            && preg_match('/^\d{4}-\d{2}-\d{2}$/', $pickupDateInput)
+                ? $pickupDateInput
+                : '';
 
         $query = DisposalManifest::with([
             'generator',
@@ -41,7 +53,8 @@ class DisposalManifestController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($matches) use ($search) {
                     $matches->where(function ($fields) use ($search) {
-                        $fields->where('container_type', 'like', "%{$search}%")
+                        $fields->where('manifest_number', 'like', "%{$search}%")
+                            ->orWhere('container_type', 'like', "%{$search}%")
                             ->orWhere('compliance_status', 'like', "%{$search}%");
 
                         if (ctype_digit($search)) {
@@ -56,10 +69,6 @@ class DisposalManifestController extends Controller
                             $related->where('code', 'like', "%{$search}%")
                                 ->orWhere('name', 'like', "%{$search}%");
                         })
-                        ->orWhereHas('transporter', function ($related) use ($search) {
-                            $related->where('name', 'like', "%{$search}%")
-                                ->orWhere('license_number', 'like', "%{$search}%");
-                        })
                         ->orWhereHas('disposalFacility', function ($related) use ($search) {
                             $related->where('name', 'like', "%{$search}%")
                                 ->orWhere('permit_number', 'like', "%{$search}%");
@@ -67,9 +76,12 @@ class DisposalManifestController extends Controller
                 });
             })
             ->when(
-                in_array($status, ['pending', 'compliant', 'non-compliant'], true),
-                fn ($query) => $query->where('compliance_status', $status)
+                $status !== '',
+                fn ($query) => $query->whereRaw('LOWER(compliance_status) = ?', [$status])
             )
+            ->when($transporterId !== null, fn ($query) => $query->where('transporter_id', $transporterId))
+            ->when($facilityId !== null, fn ($query) => $query->where('disposal_facility_id', $facilityId))
+            ->when($pickupDate !== '', fn ($query) => $query->whereDate('pickup_date', $pickupDate))
             ->latest();
 
         $manifests = $query->paginate(10)->withQueryString();
@@ -79,7 +91,12 @@ class DisposalManifestController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'transporter_id' => $transporterId,
+                'disposal_facility_id' => $facilityId,
+                'pickup_date' => $pickupDate,
             ],
+            'transporters' => $this->transporterOptions(false),
+            'facilities' => $this->facilityOptions(false),
         ]);
     }
 
@@ -96,14 +113,8 @@ class DisposalManifestController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'code', 'name', 'hazard_class', 'fee_per_kg']),
-            'transporters' => Transporter::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'hazard_class']),
-            'facilities' => DisposalFacility::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'transporters' => $this->transporterOptions(),
+            'facilities' => $this->facilityOptions(),
         ]);
     }
 
@@ -159,12 +170,8 @@ class DisposalManifestController extends Controller
             'categories' => WasteCategory::query()
                 ->orderBy('name')
                 ->get(['id', 'code', 'name', 'hazard_class', 'fee_per_kg', 'is_active']),
-            'transporters' => Transporter::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'hazard_class', 'is_active']),
-            'facilities' => DisposalFacility::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'is_active']),
+            'transporters' => $this->transporterOptions(),
+            'facilities' => $this->facilityOptions(),
         ]);
     }
 
@@ -191,10 +198,79 @@ class DisposalManifestController extends Controller
     public function destroy(
         DisposalManifest $disposalManifest
     ): RedirectResponse {
-        $disposalManifest->delete();
+        $this->service->deleteDisposalManifest($disposalManifest);
 
         return redirect()
             ->route('disposal-manifests.index')
             ->with('success', 'Disposal manifest deleted successfully.');
+    }
+
+    private function transporterOptions(bool $activeOnly = true)
+    {
+        return Transporter::query()
+            ->when($activeOnly, fn ($query) => $query->where('is_active', true))
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Transporter $transporter) => [
+                'id' => $transporter->id,
+                'transporter_name' => $transporter->name,
+                'license_number' => $transporter->license_number,
+                'authorized_hazard_class' => $transporter->hazard_class,
+                'authorized_hazard_classes' => $transporter->authorizedHazardClasses(),
+                'is_active' => $transporter->is_active,
+                'label' => $transporter->name.' — '.$transporter->license_number
+                    .($transporter->is_active ? '' : ' (Inactive)'),
+            ])
+            ->values();
+    }
+
+    private function facilityOptions(bool $eligibleOnly = true)
+    {
+        return DisposalFacility::query()
+            ->when($eligibleOnly, function ($query) {
+                $query->where('is_active', true)
+                    ->where(function ($query) {
+                        $query->whereNull('permit_expiration_date')
+                            ->orWhereDate('permit_expiration_date', '>=', today());
+                    });
+            })
+            ->orderBy('name')
+            ->get([
+                'id',
+                'name',
+                'permit_number',
+                'facility_type',
+                'address',
+                'permit_expiration_date',
+                'is_active',
+            ])
+            ->map(function (DisposalFacility $facility) {
+                $suffix = ! $facility->is_active
+                    ? ' (Inactive)'
+                    : ($facility->permit_is_expired ? ' (Expired permit)' : '');
+
+                return [
+                    'id' => $facility->id,
+                    'name' => $facility->name,
+                    'permit_number' => $facility->permit_number,
+                    'facility_type' => $facility->facility_type,
+                    'address' => $facility->address,
+                    'permit_expiration_date' => $facility->permit_expiration_date,
+                    'permit_status' => $facility->permit_status,
+                    'label' => $facility->name.' — '.$facility->permit_number.$suffix,
+                ];
+            })
+            ->values();
+    }
+
+    private function positiveInteger(mixed $value): ?int
+    {
+        if (! is_string($value) && ! is_int($value)) {
+            return null;
+        }
+
+        $validated = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $validated !== false && $validated > 0 ? $validated : null;
     }
 }

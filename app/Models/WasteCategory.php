@@ -10,6 +10,7 @@ class WasteCategory extends Model
     protected $fillable = [
         'code',
         'name',
+        'description',
         'hazard_class',
         'fee_per_kg',
         'is_active',

@@ -11,6 +11,7 @@ class StoreWasteCategoryRequest extends FormRequest
         $this->merge([
             'code' => strtoupper(trim((string) $this->input('code'))),
             'name' => trim((string) $this->input('name')),
+            'description' => $this->normalizeOptional('description'),
             'hazard_class' => trim((string) $this->input('hazard_class')),
         ]);
     }
@@ -35,6 +36,7 @@ class StoreWasteCategoryRequest extends FormRequest
                 'string',
                 'max:255',
             ],
+            'description' => ['nullable', 'string', 'max:2000'],
             'hazard_class' => [
                 'required',
                 'string',
@@ -46,7 +48,7 @@ class StoreWasteCategoryRequest extends FormRequest
                 'decimal:0,2',
                 'min:0',
             ],
-            'is_active' => ['required', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -59,7 +61,21 @@ class StoreWasteCategoryRequest extends FormRequest
             'name.required' => 'Category name is required.',
             'hazard_class.required' => 'Hazard class is required.',
             'fee_per_kg.required' => 'Processing fee is required.',
+            'fee_per_kg.numeric' => 'Processing fee must be a number.',
+            'fee_per_kg.decimal' => 'Processing fee can have no more than two decimal places.',
             'fee_per_kg.min' => 'Processing fee cannot be negative.',
         ];
+    }
+
+    private function normalizeOptional(string $field): ?string
+    {
+        $value = $this->input($field);
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
     }
 }

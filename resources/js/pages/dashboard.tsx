@@ -1,11 +1,11 @@
 
+import AppLayout from '@/layouts/app-layout';
 import { Head, Link, router } from '@inertiajs/react';
 import {
     FileText,
     Building2,
     Recycle,
     ArrowUpRight,
-    Leaf,
     ClipboardList,
     Plus,
     Eye,
@@ -83,29 +83,14 @@ export default function Dashboard({
     ];
 
     return (
-        <>
+        <AppLayout>
             <Head title="Dashboard" />
 
             <div className="min-h-screen bg-gray-100 text-gray-900">
                 <main className="mx-auto max-w-7xl p-6 lg:p-10">
+                    <h1 className="sr-only">Dashboard</h1>
 
-                    {/* Header */}
-                    <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-green-700">
-                                <Leaf size={18} />
-                                WASTE MANAGEMENT SYSTEM
-                            </div>
-
-                            <h1 className="text-3xl font-bold tracking-tight">
-                                Dashboard
-                            </h1>
-
-                            <p className="mt-2 text-sm text-gray-500">
-                                Hazardous Material Collection Tracker
-                            </p>
-                        </div>
-
+                    <div className="mb-10 flex justify-end">
                         <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
                             <p className="text-xs text-gray-500">
                                 System Status
@@ -153,27 +138,6 @@ export default function Dashboard({
                             );
                         })}
                     </div>
-
-                    <nav aria-label="Management links" className="mt-6 flex flex-wrap gap-3">
-                        <Link
-                            href={route('disposal-facilities.index')}
-                            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-green-600 hover:text-green-700"
-                        >
-                            Manage Disposal Facilities
-                        </Link>
-                        <Link
-                            href={route('waste-categories.index')}
-                            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-green-600 hover:text-green-700"
-                        >
-                            Manage Waste Categories
-                        </Link>
-                        <Link
-                            href={route('disposal-manifests.index')}
-                            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-green-600 hover:text-green-700"
-                        >
-                            Manage Disposal Manifests
-                        </Link>
-                    </nav>
 
                     <section className="mt-10 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-6">
@@ -381,6 +345,6 @@ export default function Dashboard({
 
                 </main>
             </div>
-        </>
+        </AppLayout>
     );
 }
